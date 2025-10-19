@@ -1,0 +1,1711 @@
+{
+  "info": {
+    "_postman_id": "b2c3d4e5-f6a7-4890-b1c2-d3e4f5a67890",
+    "name": "TCSS-460 Message API - Complete Test Collection",
+    "description": "Complete random data generation collection for the TCSS-460 Message API with full endpoint coverage.\n\n**Features:**\n- Uses Postman's built-in random variables\n- Custom random priority generator (1-3)\n- Tests for ALL API endpoints including pagination\n- Collection variables store generated data for reference\n\n**Setup Instructions:**\n1. Import this collection into Postman\n2. Create an environment with variable `baseUrl` set to `http://localhost:8000`\n3. Run 'Generate API Key' request first to get authentication token\n4. Use Collection Runner for bulk data generation\n\n**New in this version:**\n- GET /message/{name} and GET /protected/message/{name}\n- Paginated endpoints (page-based and offset-based)\n- Comprehensive test coverage for all routes",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Collection-level random priority generator",
+          "function getRandomPriority() {",
+          "    return Math.floor(Math.random() * 3) + 1;",
+          "}",
+          "",
+          "pm.collectionVariables.set('randomPriority', getRandomPriority());",
+          "",
+          "// Optional delay between requests",
+          "const delayMs = pm.collectionVariables.get('requestDelay') || 0;",
+          "if (delayMs > 0) {",
+          "    console.log(`⏱️ Waiting ${delayMs}ms before request...`);",
+          "    setTimeout(function(){}, delayMs);",
+          "}"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const testResults = pm.response.code;",
+          "console.log(`✓ ${pm.info.requestName} - Status: ${testResults}`);"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8000",
+      "type": "string"
+    },
+    {
+      "key": "apiKey",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "randomPriority",
+      "value": "1",
+      "type": "number"
+    },
+    {
+      "key": "lastCreatedName",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "requestDelay",
+      "value": "0",
+      "type": "number"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Health & Setup",
+      "item": [
+        {
+          "name": "Health Check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response has OK status\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.status).to.eql('OK');",
+                  "});",
+                  "",
+                  "pm.test(\"Response has timestamp\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.timestamp).to.exist;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            }
+          }
+        },
+        {
+          "name": "Generate API Key",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "const extraDelay = 200;",
+                  "setTimeout(function(){}, extraDelay);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test(\"Response has success flag\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.success).to.be.true;",
+                  "});",
+                  "",
+                  "pm.test(\"API key is returned\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.data.api_key).to.exist;",
+                  "    pm.expect(jsonData.data.api_key).to.match(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);",
+                  "});",
+                  "",
+                  "pm.test(\"Save API key to environment\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.environment.set(\"apiKey\", jsonData.data.api_key);",
+                  "    console.log(\"🔑 API Key saved: \" + jsonData.data.api_key);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{$randomFullName}}\",\n  \"email\": \"{{$randomEmail}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api-key",
+              "host": ["{{baseUrl}}"],
+              "path": ["api-key"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Quick DB Population",
+      "item": [
+        {
+          "name": "Create Random Message",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "function getRandomPriority() {",
+                  "    return Math.floor(Math.random() * 3) + 1;",
+                  "}",
+                  "",
+                  "const priority = getRandomPriority();",
+                  "pm.collectionVariables.set('randomPriority', priority);",
+                  "",
+                  "const randomName = pm.variables.replaceIn('{{$randomFirstName}}') + '_' + Date.now();",
+                  "pm.collectionVariables.set('lastCreatedName', randomName);",
+                  "",
+                  "console.log(`🎲 Generating random message: ${randomName} (Priority: ${priority})`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test(\"Message created successfully\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.success).to.be.true;",
+                  "    pm.expect(jsonData.data.name).to.exist;",
+                  "    pm.expect(jsonData.data.priority).to.be.within(1, 3);",
+                  "});",
+                  "",
+                  "pm.test(\"Random data is valid\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.data.name).to.be.a('string');",
+                  "    pm.expect(jsonData.data.message).to.be.a('string');",
+                  "    pm.expect(jsonData.data.message.length).to.be.above(0);",
+                  "});",
+                  "",
+                  "var jsonData = pm.response.json();",
+                  "console.log(`✅ Created: ${jsonData.data.formatted}`);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{lastCreatedName}}\",\n  \"message\": \"{{$randomPhrase}}\",\n  \"priority\": {{randomPriority}}\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/message",
+              "host": ["{{baseUrl}}"],
+              "path": ["message"]
+            }
+          }
+        },
+        {
+          "name": "Create Random Protected Message",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "function getRandomPriority() {",
+                  "    return Math.floor(Math.random() * 3) + 1;",
+                  "}",
+                  "",
+                  "const priority = getRandomPriority();",
+                  "pm.collectionVariables.set('randomPriority', priority);",
+                  "",
+                  "const randomName = 'Protected_' + pm.variables.replaceIn('{{$randomFirstName}}') + '_' + Date.now();",
+                  "pm.collectionVariables.set('lastCreatedName', randomName);",
+                  "",
+                  "console.log(`🎲 Generating random protected message: ${randomName} (Priority: ${priority})`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test(\"Protected message created successfully\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.success).to.be.true;",
+                  "    pm.expect(jsonData.data.name).to.exist;",
+                  "    pm.expect(jsonData.data.priority).to.be.within(1, 3);",
+                  "});",
+                  "",
+                  "var jsonData = pm.response.json();",
+                  "console.log(`✅ Created: ${jsonData.data.formatted}`);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{lastCreatedName}}\",\n  \"message\": \"{{$randomPhrase}}\",\n  \"priority\": {{randomPriority}}\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/protected/message",
+              "host": ["{{baseUrl}}"],
+              "path": ["protected", "message"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Random CRUD Operations",
+      "item": [
+        {
+          "name": "Create Message - Random Priority 1",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.collectionVariables.set('randomPriority', 1);",
+                  "",
+                  "const randomName = pm.variables.replaceIn('{{$randomFirstName}}') + '_P1_' + Date.now();",
+                  "pm.collectionVariables.set('lastCreatedName', randomName);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test(\"Message created with priority 1\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.success).to.be.true;",
+                  "    pm.expect(jsonData.data.priority).to.eql(1);",
+                  "});",
+                  "",
+                  "pm.test(\"Formatted message contains priority marker\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.data.formatted).to.include('{1}');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{lastCreatedName}}\",\n  \"message\": \"{{$randomPhrase}}\",\n  \"priority\": {{randomPriority}}\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/message",
+              "host": ["{{baseUrl}}"],
+              "path": ["message"]
+            }
+          }
+        },
+        {
+          "name": "Create Message - Random Priority 2",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.collectionVariables.set('randomPriority', 2);",
+                  "",
+                  "const randomName = pm.variables.replaceIn('{{$randomFirstName}}') + '_P2_' + Date.now();",
+                  "pm.collectionVariables.set('lastCreatedName', randomName);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test(\"Message created with priority 2\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.data.priority).to.eql(2);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{lastCreatedName}}\",\n  \"message\": \"{{$randomPhrase}}\",\n  \"priority\": {{randomPriority}}\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/message",
+              "host": ["{{baseUrl}}"],
+              "path": ["message"]
+            }
+          }
+        },
+        {
+          "name": "Create Message - Random Priority 3",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "pm.collectionVariables.set('randomPriority', 3);",
+                  "",
+                  "const randomName = pm.variables.replaceIn('{{$randomFirstName}}') + '_P3_' + Date.now();",
+                  "pm.collectionVariables.set('lastCreatedName', randomName);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test(\"Message created with priority 3\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.data.priority).to.eql(3);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{lastCreatedName}}\",\n  \"message\": \"{{$randomPhrase}}\",\n  \"priority\": {{randomPriority}}\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/message",
+              "host": ["{{baseUrl}}"],
+              "path": ["message"]
+            }
+          }
+        },
+        {
+          "name": "Get Message by Name",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "const lastName = pm.collectionVariables.get('lastCreatedName');",
+                  "",
+                  "if (!lastName) {",
+                  "    console.log('⚠️ No lastCreatedName found. Run a CREATE request first.');",
+                  "} else {",
+                  "    console.log(`🔍 Looking up message for: ${lastName}`);",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 or 404\", function () {",
+                  "    pm.expect([200, 404]).to.include(pm.response.code);",
+                  "});",
+                  "",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test(\"Message found successfully\", function () {",
+                  "        var jsonData = pm.response.json();",
+                  "        pm.expect(jsonData.success).to.be.true;",
+                  "        pm.expect(jsonData.data.name).to.exist;",
+                  "        pm.expect(jsonData.data.message).to.exist;",
+                  "        pm.expect(jsonData.data.priority).to.be.within(1, 3);",
+                  "    });",
+                  "    ",
+                  "    pm.test(\"Response contains formatted message\", function () {",
+                  "        var jsonData = pm.response.json();",
+                  "        pm.expect(jsonData.data.formatted).to.exist;",
+                  "    });",
+                  "    ",
+                  "    var jsonData = pm.response.json();",
+                  "    console.log(`✅ Found: ${jsonData.data.formatted}`);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/message/{{lastCreatedName}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["message", "{{lastCreatedName}}"]
+            }
+          }
+        },
+        {
+          "name": "Get All Messages",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "setTimeout(function(){}, 300);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response contains entries array\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.success).to.be.true;",
+                  "    pm.expect(jsonData.data.entries).to.be.an('array');",
+                  "});",
+                  "",
+                  "pm.test(\"Response has priority breakdown\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.data.priorityBreakdown).to.exist;",
+                  "});",
+                  "",
+                  "var jsonData = pm.response.json();",
+                  "console.log(`📊 Total messages in DB: ${jsonData.data.totalCount}`);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/message/all",
+              "host": ["{{baseUrl}}"],
+              "path": ["message", "all"]
+            }
+          }
+        },
+        {
+          "name": "Get Messages by Random Priority",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "function getRandomPriority() {",
+                  "    return Math.floor(Math.random() * 3) + 1;",
+                  "}",
+                  "",
+                  "pm.collectionVariables.set('randomPriority', getRandomPriority());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 or 404\", function () {",
+                  "    pm.expect([200, 404]).to.include(pm.response.code);",
+                  "});",
+                  "",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test(\"All messages have correct priority\", function () {",
+                  "        var jsonData = pm.response.json();",
+                  "        const expectedPriority = pm.collectionVariables.get('randomPriority');",
+                  "        jsonData.data.entries.forEach(entry => {",
+                  "            pm.expect(entry.priority).to.eql(expectedPriority);",
+                  "        });",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/message?priority={{randomPriority}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["message"],
+              "query": [
+                {
+                  "key": "priority",
+                  "value": "{{randomPriority}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update Message with Random Content",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "const lastName = pm.collectionVariables.get('lastCreatedName');",
+                  "",
+                  "if (!lastName) {",
+                  "    console.log('⚠️ No lastCreatedName found. Run a CREATE request first.');",
+                  "}",
+                  "",
+                  "console.log(`🔄 Updating message for: ${lastName}`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 or 404\", function () {",
+                  "    pm.expect([200, 404]).to.include(pm.response.code);",
+                  "});",
+                  "",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test(\"Message updated successfully\", function () {",
+                  "        var jsonData = pm.response.json();",
+                  "        pm.expect(jsonData.success).to.be.true;",
+                  "        pm.expect(jsonData.data.message).to.exist;",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{lastCreatedName}}\",\n  \"message\": \"UPDATED: {{$randomPhrase}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/message",
+              "host": ["{{baseUrl}}"],
+              "path": ["message"]
+            }
+          }
+        },
+        {
+          "name": "Delete Message by Last Created Name",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "const lastName = pm.collectionVariables.get('lastCreatedName');",
+                  "",
+                  "if (!lastName) {",
+                  "    console.log('⚠️ No lastCreatedName found. Run a CREATE request first.');",
+                  "}",
+                  "",
+                  "console.log(`🗑️ Deleting message for: ${lastName}`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 or 404\", function () {",
+                  "    pm.expect([200, 404]).to.include(pm.response.code);",
+                  "});",
+                  "",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test(\"Message deleted successfully\", function () {",
+                  "        var jsonData = pm.response.json();",
+                  "        pm.expect(jsonData.success).to.be.true;",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/message/{{lastCreatedName}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["message", "{{lastCreatedName}}"]
+            }
+          }
+        },
+        {
+          "name": "Delete Messages by Random Priority",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "function getRandomPriority() {",
+                  "    return Math.floor(Math.random() * 3) + 1;",
+                  "}",
+                  "",
+                  "const priority = getRandomPriority();",
+                  "pm.collectionVariables.set('randomPriority', priority);",
+                  "",
+                  "console.log(`🗑️ Deleting all messages with priority: ${priority}`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 or 404\", function () {",
+                  "    pm.expect([200, 404]).to.include(pm.response.code);",
+                  "});",
+                  "",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test(\"Messages deleted\", function () {",
+                  "        var jsonData = pm.response.json();",
+                  "        pm.expect(jsonData.success).to.be.true;",
+                  "        pm.expect(jsonData.data.deletedCount).to.be.a('number');",
+                  "    });",
+                  "    ",
+                  "    var jsonData = pm.response.json();",
+                  "    console.log(`✅ Deleted ${jsonData.data.deletedCount} message(s)`);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/message?priority={{randomPriority}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["message"],
+              "query": [
+                {
+                  "key": "priority",
+                  "value": "{{randomPriority}}"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Pagination Tests",
+      "description": "Test paginated endpoints with both page-based and offset-based pagination",
+      "item": [
+        {
+          "name": "Get All Messages - Page Based (Page 1)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response contains paginated data\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.success).to.be.true;",
+                  "    pm.expect(jsonData.data.entries).to.be.an('array');",
+                  "    pm.expect(jsonData.data.pagination).to.exist;",
+                  "});",
+                  "",
+                  "pm.test(\"Pagination metadata is correct for page-based\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.data.pagination.page).to.eql(1);",
+                  "    pm.expect(jsonData.data.pagination.limit).to.eql(10);",
+                  "    pm.expect(jsonData.data.pagination.totalCount).to.be.a('number');",
+                  "    pm.expect(jsonData.data.pagination.totalPages).to.be.a('number');",
+                  "    pm.expect(jsonData.data.pagination.hasNext).to.be.a('boolean');",
+                  "    pm.expect(jsonData.data.pagination.hasPrevious).to.be.a('boolean');",
+                  "});",
+                  "",
+                  "pm.test(\"Entries array length respects limit\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.data.entries.length).to.be.at.most(10);",
+                  "});",
+                  "",
+                  "var jsonData = pm.response.json();",
+                  "console.log(`📄 Page 1: ${jsonData.data.entries.length} messages (Total: ${jsonData.data.pagination.totalCount})`);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/message/all/paginated?page=1&limit=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["message", "all", "paginated"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get All Messages - Page Based (Page 2)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response is for page 2\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.data.pagination.page).to.eql(2);",
+                  "    pm.expect(jsonData.data.pagination.hasPrevious).to.be.true;",
+                  "});",
+                  "",
+                  "var jsonData = pm.response.json();",
+                  "console.log(`📄 Page 2: ${jsonData.data.entries.length} messages`);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/message/all/paginated?page=2&limit=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["message", "all", "paginated"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "2"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get All Messages - Offset Based (Offset 0)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response contains paginated data\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.success).to.be.true;",
+                  "    pm.expect(jsonData.data.entries).to.be.an('array');",
+                  "    pm.expect(jsonData.data.pagination).to.exist;",
+                  "});",
+                  "",
+                  "pm.test(\"Pagination metadata is correct for offset-based\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.data.pagination.offset).to.eql(0);",
+                  "    pm.expect(jsonData.data.pagination.limit).to.eql(5);",
+                  "    pm.expect(jsonData.data.pagination.totalCount).to.be.a('number');",
+                  "    pm.expect(jsonData.data.pagination.hasNext).to.be.a('boolean');",
+                  "    pm.expect(jsonData.data.pagination.hasPrevious).to.be.false;",
+                  "});",
+                  "",
+                  "var jsonData = pm.response.json();",
+                  "console.log(`📄 Offset 0: ${jsonData.data.entries.length} messages (Total: ${jsonData.data.pagination.totalCount})`);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/message/all/paginated?offset=0&limit=5",
+              "host": ["{{baseUrl}}"],
+              "path": ["message", "all", "paginated"],
+              "query": [
+                {
+                  "key": "offset",
+                  "value": "0"
+                },
+                {
+                  "key": "limit",
+                  "value": "5"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get All Messages - Offset Based (Offset 5)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response is for offset 5\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.data.pagination.offset).to.eql(5);",
+                  "    pm.expect(jsonData.data.pagination.hasPrevious).to.be.true;",
+                  "});",
+                  "",
+                  "var jsonData = pm.response.json();",
+                  "console.log(`📄 Offset 5: ${jsonData.data.entries.length} messages`);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/message/all/paginated?offset=5&limit=5",
+              "host": ["{{baseUrl}}"],
+              "path": ["message", "all", "paginated"],
+              "query": [
+                {
+                  "key": "offset",
+                  "value": "5"
+                },
+                {
+                  "key": "limit",
+                  "value": "5"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Messages by Priority - Page Based",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "function getRandomPriority() {",
+                  "    return Math.floor(Math.random() * 3) + 1;",
+                  "}",
+                  "",
+                  "const priority = getRandomPriority();",
+                  "pm.collectionVariables.set('randomPriority', priority);",
+                  "console.log(`🔍 Fetching paginated messages for priority: ${priority}`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 or 404\", function () {",
+                  "    pm.expect([200, 404]).to.include(pm.response.code);",
+                  "});",
+                  "",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test(\"Response contains paginated priority data\", function () {",
+                  "        var jsonData = pm.response.json();",
+                  "        pm.expect(jsonData.success).to.be.true;",
+                  "        pm.expect(jsonData.data.entries).to.be.an('array');",
+                  "        pm.expect(jsonData.data.pagination).to.exist;",
+                  "        pm.expect(jsonData.data.priority).to.exist;",
+                  "    });",
+                  "    ",
+                  "    pm.test(\"All messages have correct priority\", function () {",
+                  "        var jsonData = pm.response.json();",
+                  "        const expectedPriority = pm.collectionVariables.get('randomPriority');",
+                  "        jsonData.data.entries.forEach(entry => {",
+                  "            pm.expect(entry.priority).to.eql(expectedPriority);",
+                  "        });",
+                  "    });",
+                  "    ",
+                  "    var jsonData = pm.response.json();",
+                  "    console.log(`📄 Priority ${jsonData.data.priority}: ${jsonData.data.entries.length} messages on page 1`);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/message/paginated?priority={{randomPriority}}&page=1&limit=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["message", "paginated"],
+              "query": [
+                {
+                  "key": "priority",
+                  "value": "{{randomPriority}}"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Messages by Priority - Offset Based",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "function getRandomPriority() {",
+                  "    return Math.floor(Math.random() * 3) + 1;",
+                  "}",
+                  "",
+                  "const priority = getRandomPriority();",
+                  "pm.collectionVariables.set('randomPriority', priority);",
+                  "console.log(`🔍 Fetching paginated messages for priority: ${priority} (offset-based)`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 or 404\", function () {",
+                  "    pm.expect([200, 404]).to.include(pm.response.code);",
+                  "});",
+                  "",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test(\"Response uses offset-based pagination\", function () {",
+                  "        var jsonData = pm.response.json();",
+                  "        pm.expect(jsonData.data.pagination.offset).to.eql(0);",
+                  "        pm.expect(jsonData.data.pagination.limit).to.eql(5);",
+                  "    });",
+                  "    ",
+                  "    var jsonData = pm.response.json();",
+                  "    console.log(`📄 Priority ${jsonData.data.priority}: ${jsonData.data.entries.length} messages at offset 0`);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/message/paginated?priority={{randomPriority}}&offset=0&limit=5",
+              "host": ["{{baseUrl}}"],
+              "path": ["message", "paginated"],
+              "query": [
+                {
+                  "key": "priority",
+                  "value": "{{randomPriority}}"
+                },
+                {
+                  "key": "offset",
+                  "value": "0"
+                },
+                {
+                  "key": "limit",
+                  "value": "5"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Test Pagination Conflict Error",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 400\", function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  "",
+                  "pm.test(\"Error message indicates pagination conflict\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.success).to.be.false;",
+                  "    pm.expect(jsonData.message).to.include('page and offset');",
+                  "});",
+                  "",
+                  "console.log('✅ Correctly rejected using both page and offset parameters');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/message/all/paginated?page=1&offset=0&limit=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["message", "all", "paginated"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "offset",
+                  "value": "0"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Protected Random Operations",
+      "item": [
+        {
+          "name": "Create Protected Random Message",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "function getRandomPriority() {",
+                  "    return Math.floor(Math.random() * 3) + 1;",
+                  "}",
+                  "",
+                  "const priority = getRandomPriority();",
+                  "pm.collectionVariables.set('randomPriority', priority);",
+                  "",
+                  "const randomName = 'Protected_' + pm.variables.replaceIn('{{$randomFirstName}}') + '_' + Date.now();",
+                  "pm.collectionVariables.set('lastCreatedName', randomName);",
+                  "",
+                  "console.log(`🔐 Creating protected message: ${randomName} (Priority: ${priority})`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test(\"Protected message created\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.success).to.be.true;",
+                  "    pm.expect(jsonData.data.name).to.exist;",
+                  "});",
+                  "",
+                  "var jsonData = pm.response.json();",
+                  "console.log(`✅ Created: ${jsonData.data.formatted}`);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{lastCreatedName}}\",\n  \"message\": \"{{$randomPhrase}}\",\n  \"priority\": {{randomPriority}}\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/protected/message",
+              "host": ["{{baseUrl}}"],
+              "path": ["protected", "message"]
+            }
+          }
+        },
+        {
+          "name": "Get Protected Message by Name",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "const lastName = pm.collectionVariables.get('lastCreatedName');",
+                  "",
+                  "if (!lastName) {",
+                  "    console.log('⚠️ No lastCreatedName found. Run a CREATE request first.');",
+                  "} else {",
+                  "    console.log(`🔍 Looking up protected message for: ${lastName}`);",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 or 404\", function () {",
+                  "    pm.expect([200, 404]).to.include(pm.response.code);",
+                  "});",
+                  "",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test(\"Protected message found successfully\", function () {",
+                  "        var jsonData = pm.response.json();",
+                  "        pm.expect(jsonData.success).to.be.true;",
+                  "        pm.expect(jsonData.data.name).to.exist;",
+                  "        pm.expect(jsonData.data.message).to.exist;",
+                  "    });",
+                  "    ",
+                  "    var jsonData = pm.response.json();",
+                  "    console.log(`✅ Found: ${jsonData.data.formatted}`);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/protected/message/{{lastCreatedName}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["protected", "message", "{{lastCreatedName}}"]
+            }
+          }
+        },
+        {
+          "name": "Get All Protected Messages",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Messages retrieved with valid API key\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.success).to.be.true;",
+                  "    pm.expect(jsonData.data.entries).to.be.an('array');",
+                  "});",
+                  "",
+                  "var jsonData = pm.response.json();",
+                  "console.log(`📊 Total protected messages: ${jsonData.data.totalCount}`);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/protected/message/all",
+              "host": ["{{baseUrl}}"],
+              "path": ["protected", "message", "all"]
+            }
+          }
+        },
+        {
+          "name": "Update Protected Message",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "const lastName = pm.collectionVariables.get('lastCreatedName');",
+                  "",
+                  "if (!lastName) {",
+                  "    console.log('⚠️ No lastCreatedName found. Run a CREATE request first.');",
+                  "}",
+                  "",
+                  "console.log(`🔄 Updating protected message for: ${lastName}`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 or 404\", function () {",
+                  "    pm.expect([200, 404]).to.include(pm.response.code);",
+                  "});",
+                  "",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test(\"Message updated successfully\", function () {",
+                  "        var jsonData = pm.response.json();",
+                  "        pm.expect(jsonData.success).to.be.true;",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"{{lastCreatedName}}\",\n  \"message\": \"UPDATED PROTECTED: {{$randomPhrase}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/protected/message",
+              "host": ["{{baseUrl}}"],
+              "path": ["protected", "message"]
+            }
+          }
+        },
+        {
+          "name": "Delete Protected Message",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "const lastName = pm.collectionVariables.get('lastCreatedName');",
+                  "",
+                  "if (!lastName) {",
+                  "    console.log('⚠️ No lastCreatedName found. Run a CREATE request first.');",
+                  "}",
+                  "",
+                  "console.log(`🗑️ Deleting protected message for: ${lastName}`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 or 404\", function () {",
+                  "    pm.expect([200, 404]).to.include(pm.response.code);",
+                  "});",
+                  "",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test(\"Message deleted successfully\", function () {",
+                  "        var jsonData = pm.response.json();",
+                  "        pm.expect(jsonData.success).to.be.true;",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/protected/message/{{lastCreatedName}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["protected", "message", "{{lastCreatedName}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Protected Pagination Tests",
+      "description": "Test protected paginated endpoints with authentication",
+      "item": [
+        {
+          "name": "Get All Protected Messages - Page Based",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response contains paginated data with authentication\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.success).to.be.true;",
+                  "    pm.expect(jsonData.data.entries).to.be.an('array');",
+                  "    pm.expect(jsonData.data.pagination).to.exist;",
+                  "    pm.expect(jsonData.data.pagination.page).to.eql(1);",
+                  "});",
+                  "",
+                  "var jsonData = pm.response.json();",
+                  "console.log(`🔐📄 Protected Page 1: ${jsonData.data.entries.length} messages`);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/protected/message/all/paginated?page=1&limit=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["protected", "message", "all", "paginated"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get All Protected Messages - Offset Based",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response uses offset-based pagination\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.data.pagination.offset).to.eql(0);",
+                  "    pm.expect(jsonData.data.pagination.limit).to.eql(5);",
+                  "});",
+                  "",
+                  "var jsonData = pm.response.json();",
+                  "console.log(`🔐📄 Protected Offset 0: ${jsonData.data.entries.length} messages`);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/protected/message/all/paginated?offset=0&limit=5",
+              "host": ["{{baseUrl}}"],
+              "path": ["protected", "message", "all", "paginated"],
+              "query": [
+                {
+                  "key": "offset",
+                  "value": "0"
+                },
+                {
+                  "key": "limit",
+                  "value": "5"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Protected Messages by Priority - Page Based",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "function getRandomPriority() {",
+                  "    return Math.floor(Math.random() * 3) + 1;",
+                  "}",
+                  "",
+                  "const priority = getRandomPriority();",
+                  "pm.collectionVariables.set('randomPriority', priority);",
+                  "console.log(`🔐🔍 Fetching protected paginated messages for priority: ${priority}`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 or 404\", function () {",
+                  "    pm.expect([200, 404]).to.include(pm.response.code);",
+                  "});",
+                  "",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test(\"Protected paginated priority data returned\", function () {",
+                  "        var jsonData = pm.response.json();",
+                  "        pm.expect(jsonData.success).to.be.true;",
+                  "        pm.expect(jsonData.data.pagination.page).to.eql(1);",
+                  "    });",
+                  "    ",
+                  "    var jsonData = pm.response.json();",
+                  "    console.log(`🔐📄 Priority ${jsonData.data.priority}: ${jsonData.data.entries.length} protected messages`);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/protected/message/paginated?priority={{randomPriority}}&page=1&limit=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["protected", "message", "paginated"],
+              "query": [
+                {
+                  "key": "priority",
+                  "value": "{{randomPriority}}"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Protected Messages by Priority - Offset Based",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "exec": [
+                  "function getRandomPriority() {",
+                  "    return Math.floor(Math.random() * 3) + 1;",
+                  "}",
+                  "",
+                  "const priority = getRandomPriority();",
+                  "pm.collectionVariables.set('randomPriority', priority);",
+                  "console.log(`🔐🔍 Fetching protected paginated messages for priority: ${priority} (offset)`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 200 or 404\", function () {",
+                  "    pm.expect([200, 404]).to.include(pm.response.code);",
+                  "});",
+                  "",
+                  "if (pm.response.code === 200) {",
+                  "    pm.test(\"Response uses offset-based pagination\", function () {",
+                  "        var jsonData = pm.response.json();",
+                  "        pm.expect(jsonData.data.pagination.offset).to.eql(0);",
+                  "    });",
+                  "    ",
+                  "    var jsonData = pm.response.json();",
+                  "    console.log(`🔐📄 Priority ${jsonData.data.priority} at offset 0: ${jsonData.data.entries.length} messages`);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-API-Key",
+                "value": "{{apiKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/protected/message/paginated?priority={{randomPriority}}&offset=0&limit=5",
+              "host": ["{{baseUrl}}"],
+              "path": ["protected", "message", "paginated"],
+              "query": [
+                {
+                  "key": "priority",
+                  "value": "{{randomPriority}}"
+                },
+                {
+                  "key": "offset",
+                  "value": "0"
+                },
+                {
+                  "key": "limit",
+                  "value": "5"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Test Protected Auth Failure (No API Key)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Status code is 401\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "",
+                  "pm.test(\"Error indicates missing API key\", function () {",
+                  "    var jsonData = pm.response.json();",
+                  "    pm.expect(jsonData.success).to.be.false;",
+                  "    pm.expect(jsonData.message).to.include('API key');",
+                  "});",
+                  "",
+                  "console.log('✅ Correctly rejected request without API key');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/protected/message/all/paginated?page=1&limit=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["protected", "message", "all", "paginated"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "10"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
